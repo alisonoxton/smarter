@@ -75,7 +75,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-      models: read
+    #  models: read
     # ----- UNCOMMENT TO HERE -----
     #
     # Note: a pull request from a fork to another repository never gets write
@@ -200,10 +200,28 @@ jobs:
         id: ai
         if: ${{ failure() && steps.lint.outcome == 'failure' }}
         continue-on-error: true
-        uses: actions/ai-inference@v1
-        with:
-          model: openai/gpt-4.1-mini
-          prompt-file: prompt.txt
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "No OpenAI API key configured."
+            exit 0
+          fi
+
+          jq -n --rawfile prompt prompt.txt \
+            '{model: "gpt-4o-mini", messages: [{role: "user", content: $prompt}], max_completion_tokens: 300}' > request.json
+
+          curl -sS --fail-with-body https://api.openai.com/v1/chat/completions \
+            -H "Authorization: Bearer $OPENAI_API_KEY" \
+            -H "Content-Type: application/json" \
+            --data @request.json > response.json
+
+          DELIMITER="AI_$(openssl rand -hex 8)"
+          {
+            echo "response<<$DELIMITER"
+            jq -er '.choices[0].message.content' response.json
+            echo "$DELIMITER"
+          } >> "$GITHUB_OUTPUT"
       # ----- UNCOMMENT TO HERE -----
       #------------------------------------------------------------------------
 
