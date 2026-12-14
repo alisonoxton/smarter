@@ -215,8 +215,11 @@ jobs:
           curl -sS --fail-with-body https://ubc.smarter.sh/api/v1/proxy/openai/chat/completions \
             -H "Authorization: Bearer $OPENAI_API_KEY" \
             -H "Content-Type: application/json" \
-            --data @request.json > response.json
-
+            #--data @request.json > response.json
+            --data @request.json > response.json || {
+              jq '{error: .error}' response.json
+              exit 1
+            }
           DELIMITER="AI_$(openssl rand -hex 8)"
           {
             echo "response<<$DELIMITER"
